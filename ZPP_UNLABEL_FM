@@ -1,0 +1,332 @@
+*&---------------------------------------------------------------------*
+*& Include          ZPP_UNLABEL_FM
+*&---------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Form get_smf
+*&---------------------------------------------------------------------*
+
+FORM GET_DATA .
+
+
+  SELECT SINGLE AUFNR, WERKS
+           FROM AUFK INTO (@GV_AUFNR, @GV_WERKS)
+           WHERE AUFNR = @PODRNO
+           AND   WERKS = @PLANT.
+
+  IF GV_AUFNR IS NOT INITIAL.
+
+    SELECT SINGLE MATNR, UMREZ, CHARG
+             FROM AFPO INTO (@GV_MATNR, @GV_UMREZ, @GV_CHARG)
+             WHERE AUFNR = @GV_AUFNR.
+
+    VALUE1 = VALUE #( LIST1[  KEY = TYPE ] OPTIONAL ).
+    IF VALUE1-TEXT = 'BOX'.
+
+      SELECT SINGLE STLNR, STLKN, STPOZ, STLAL
+             FROM RESB INTO (@GV_STLNR,@GV_STLKN,@GV_STPOZ,@GV_STLAL)
+             WHERE AUFNR EQ @GV_AUFNR
+             AND POSNR EQ '0050'.
+
+    ELSEIF VALUE1-TEXT = 'CAR'.
+
+      SELECT SINGLE STLNR, STLKN, STPOZ, STLAL
+             FROM RESB INTO (@GV_STLNR,@GV_STLKN,@GV_STPOZ,@GV_STLAL)
+             WHERE AUFNR EQ @GV_AUFNR
+             AND POSNR EQ '0060'.
+
+    ENDIF.
+
+    SELECT SINGLE BMENG
+           FROM STKO INTO @GV_BMENG
+           WHERE STLNR EQ @GV_STLNR
+           AND STLAL EQ @GV_STLAL.
+
+    SELECT SINGLE MENGE
+           FROM STPO INTO @GV_MENGE
+           WHERE STLNR EQ @GV_STLNR
+           AND STLKN   EQ @GV_STLKN
+           AND STPOZ   EQ @GV_STPOZ.
+
+    SELECT SINGLE MATNR, KNUMH
+           FROM A304 INTO (@GVN_MATNR, @GV_KNUMH)
+           WHERE KSCHL EQ 'YMRP'    "  WHERE KSCHL EQ 'ZMRP'
+           AND   VKORG EQ '1000'
+           AND   VTWEG EQ '10'
+           AND   MATNR EQ @GV_MATNR
+           AND   DATAB EQ @VALID_ON.
+
+    SELECT SINGLE ZRATE
+           FROM ZRATE INTO @GV_ZRATE
+           WHERE MATNR EQ @GVN_MATNR.
+
+    SELECT SINGLE KBETR
+           FROM KONP INTO @GV_KBETR
+           WHERE KNUMH EQ @GV_KNUMH.
+
+    GV_KBETR = GV_KBETR.
+
+    SELECT SINGLE MATKL, GROES, NTGEW, FERTH, SPART
+           FROM MARA
+           INTO (@GV_MATKL,@GV_GROES,@GV_NTGEW, @GV_FERTH, @GV_SPART)
+           WHERE MATNR = @GV_MATNR.
+
+    SELECT SINGLE PARENTGROUPID
+           FROM ZMM_MAT_GROUP
+           INTO @GV_PARENTGROUPID
+           WHERE MATKL = @GV_MATKL.
+
+    SELECT SINGLE WGBEZ60
+           FROM T023T INTO @GV_WGBEZ60
+           WHERE MATKL = @GV_MATKL.
+
+    SELECT SINGLE MVGR3, MVGR2, MVGR4, MVGR5
+           FROM MVKE INTO (@GV_MVGR3,@GV_MVGR2, @GV_FINISH, @GV_MVGR5)
+           WHERE MATNR = @GV_MATNR.
+
+    SELECT SINGLE GRADE
+           FROM ZMM_MAT_GRADE
+           INTO @GV_GRADE
+           WHERE MVGR3 = @GV_MVGR3.
+
+    IF GV_MATKL EQ 'JOY' .
+
+    ELSEIF GV_MATKL EQ 'JOY SHCSF'.
+
+    ELSEIF GV_MATKL EQ 'JOY SHCSH'.
+
+    ELSEIF GV_MATKL EQ 'JOY HHB'.
+
+    ELSEIF GV_MATKL EQ 'JOY-W1'.
+
+    ELSE.
+      SELECT SINGLE PRIMARY_STD, MEHH_STD, IDENTICAL_STD1, IDENTICAL_STD2
+             FROM ZMM_MAT_STD
+             INTO (@GV_PRIMARY_STD, @GV_MEHH_STD, @GV_IDENTICAL_STD1, @GV_IDENTICAL_STD2)
+             WHERE MVGR5 = @GV_MVGR5.
+    ENDIF.
+
+    DATA : GV_GRADE1(10) TYPE C.
+
+    MOVE GV_GRADE TO GV_GRADE1.
+
+    IF GV_MEHH_STD EQ 'ISO 898-1'
+    OR GV_MEHH_STD EQ 'ISO 898-2'
+    OR GV_MEHH_STD EQ 'SAE J 429'
+    OR GV_MEHH_STD EQ 'SAE J 995'.
+
+      MOVE GV_GRADE1 TO GV_GRADE1.
+    ELSEIF GV_MEHH_STD EQ ' '
+        OR GV_MEHH_STD NE 'ISO 898-1'
+        OR GV_MEHH_STD NE 'ISO 898-2'
+        OR GV_MEHH_STD NE 'SAE J 429'
+        OR GV_MEHH_STD NE 'SAE J 995'..
+      GV_GRADE1 = ''.
+    ENDIF.
+
+    SELECT SINGLE PITCH_THREAD
+           FROM ZMM_MAT_PICTH
+           INTO @GV_PITCH_THREAD
+           WHERE MVGR2 = @GV_MVGR2.
+
+    SELECT SINGLE MEINH
+           FROM MARM INTO @GV_MEINH
+           WHERE MATNR EQ @GV_MATNR.
+
+    SELECT MATNR, MEINH, UMREZ, UMREZ
+        FROM MARM INTO TABLE @ITAB_MARM
+        WHERE MATNR EQ @GV_MATNR.
+
+    LOOP AT ITAB_MARM INTO WA_MARM.
+      CLEAR : GV_LOG.
+      IF WA_MARM-MEINH = 'BOX'.
+        GV_LOG = 1.
+      ELSEIF WA_MARM-MEINH = 'KAR'.
+        GV_LOG = 2.
+      ELSE.
+        GV_LOG = 0.
+      ENDIF.
+      WA_MARM-P_CHK = GV_LOG.
+      MODIFY ITAB_MARM  FROM WA_MARM INDEX SY-TABIX.
+    ENDLOOP.
+
+    VALUE1 = VALUE #( LIST1[ KEY = TYPE ] OPTIONAL ).
+
+    WA_MARM = VALUE #( ITAB_MARM[ MATNR = GV_MATNR P_CHK = VALUE1-KEY ] OPTIONAL ).
+
+    IF SY-SUBRC = 0.
+      GV_UMREZ = WA_MARM-UMREZ.
+      CONV = ( GV_NTGEW * GV_UMREZ ) / 1000.
+    ENDIF.
+
+    DATA : GV_FHTEXT(80) TYPE C.
+    VALUE2 = VALUE #( LIST2[ KEY = THREAD ] OPTIONAL ).
+
+    SELECT SINGLE
+           MATNR
+           FROM AFPO INTO @GV_DBMATNR
+           WHERE AUFNR = @GV_AUFNR AND MATNR LIKE 'DB%'.
+
+    DATA : QTY TYPE UMREZ.
+    QTY  = GV_BMENG / GV_MENGE.
+
+    IF GV_DBMATNR IS INITIAL.
+      CONV = ( GV_NTGEW * QTY ) / 1000.
+    ELSE.
+      CONV = ( GV_FERTH * QTY ) / 1000.
+    ENDIF.
+
+    VALUE2 = VALUE #( LIST2[ KEY = THREAD ] OPTIONAL ).
+
+    IF SY-SUBRC = 0.
+      IF VALUE2-TEXT <> 'NONE'.
+        MOVE VALUE2-TEXT TO GV_FHTEXT.
+      ELSE.
+        MOVE '' TO GV_FHTEXT.
+      ENDIF.
+    ENDIF.
+
+    VALUE3 = VALUE #( LIST3[ KEY = MRP ] OPTIONAL ).
+
+    "BAPI INPUT CONSTANT FIELDS
+    ORDER_OBJECTS-HEADER     = 'X'.
+    ORDER_OBJECTS-COMPONENTS = 'X'.
+    "Bapi For getting production Order Detail
+
+    CALL FUNCTION 'BAPI_PRODORD_GET_DETAIL'
+      EXPORTING
+        NUMBER        = GV_AUFNR
+        ORDER_OBJECTS = ORDER_OBJECTS
+      TABLES
+        HEADER        = HEADER
+        COMPONENT     = COMPONENT.
+
+    VALUE = VALUE #( LIST[ KEY = LABEL ] OPTIONAL ).
+
+  ENDIF.
+ENDFORM.
+
+FORM GET_SMF .
+
+  IF SY-SUBRC = 0.
+    S_COMPONENT = VALUE #( COMPONENT[  MATERIAL = VALUE-TEXT ] OPTIONAL ).
+    IF S_COMPONENT-MATERIAL IS NOT INITIAL.
+      IF S_COMPONENT-MATERIAL = 'UL3'.
+        IF VALUE3-TEXT = 'YES'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF1'.
+
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ELSEIF VALUE3-TEXT = 'NO'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF11'.
+
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ENDIF.
+      ELSEIF S_COMPONENT-MATERIAL = 'UL2'.
+        IF VALUE3-TEXT = 'YES'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF3'.
+
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ELSEIF  VALUE3-TEXT = 'NO'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF31'.
+
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ENDIF.
+      ELSEIF S_COMPONENT-MATERIAL = 'UL1'.
+        IF VALUE3-TEXT = 'YES'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF2'.
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ELSEIF VALUE3-TEXT = 'NO'.
+          LV_FORMNAME = 'ZFM_UNBLABEL_SF21'.
+          CALL FUNCTION 'FP_FUNCTION_MODULE_NAME'
+            EXPORTING
+              I_NAME           = LV_FORMNAME
+            IMPORTING
+              E_FUNCNAME       = LV_FUNCTION
+              E_INTERFACE_TYPE = LS_INTERFACETYPE.
+        ENDIF.
+      ENDIF.
+    ELSE.
+      FLAG = 'X'.
+    ENDIF.
+  ENDIF.
+
+  IF S_COMPONENT-MATERIAL IS NOT INITIAL.
+
+    CALL FUNCTION LV_FUNCTION
+      EXPORTING
+*       ARCHIVE_INDEX     =
+*       ARCHIVE_INDEX_TAB =
+*       ARCHIVE_PARAMETERS         =
+*       CONTROL_PARAMETERS         =
+*       MAIL_APPL_OBJ     =
+*       MAIL_RECIPIENT    =
+*       MAIL_SENDER       =
+*       OUTPUT_OPTIONS    =
+*       USER_SETTINGS     = 'X'
+        IM_AUFNR          = GV_AUFNR
+        IM_WERKS          = GV_WERKS
+        IM_MATNR          = GV_MATNR
+        IM_GROES          = GV_GROES
+        IM_NTGEW          = GV_NTGEW
+        IM_SPART          = GV_SPART
+        IM_MATKL          = GV_MATKL
+        IM_MATKL2         = GV_MATKL
+        IM_UMREZ          = GV_UMREZ
+        IM_CHARG          = GV_CHARG
+        IM_WGBEZ60        = GV_WGBEZ60
+        IM_MVGR2          = GV_MVGR2
+        IM_CONV           = CONV
+        IM_PARENTGROUPID  = GV_PARENTGROUPID
+        IM_MVGR5          = GV_MVGR5
+        IM_PRIMARY_STD    = GV_PRIMARY_STD
+        IM_MEHH_STD       = GV_MEHH_STD
+        IM_IDENTICAL_STD1 = GV_IDENTICAL_STD1
+        IM_IDENTICAL_STD2 = GV_IDENTICAL_STD2
+        IM_GRADE          = GV_GRADE
+        IM_UMREZ1         = GV_UMREZ
+        IM_FHTEXT         = GV_FHTEXT
+        IM_FINISH         = GV_FINISH
+        IM_PITCH_THREAD   = GV_PITCH_THREAD
+        IM_GRADE1         = GV_GRADE1
+        IM_KBETR          = GV_KBETR
+      EXCEPTIONS
+        FORMATTING_ERROR  = 1
+        INTERNAL_ERROR    = 2
+        SEND_ERROR        = 3
+        USER_CANCELED     = 4
+        OTHERS            = 5.
+
+    CALL FUNCTION 'FP_JOB_CLOSE'
+      EXCEPTIONS
+        USAGE_ERROR    = 1
+        SYSTEM_ERROR   = 2
+        INTERNAL_ERROR = 3
+        OTHERS         = 4.
+  ELSE.
+    MESSAGE 'Material not found' TYPE 'E' DISPLAY LIKE 'S' .
+  ENDIF.
+ENDFORM.
